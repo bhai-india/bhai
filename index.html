@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>bhai AI — Everything AI. Everyone.</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#0b1220;color:#f8fafc;
+  font-family:Arial,Helvetica,sans-serif;
+  min-height:100vh;display:flex;flex-direction:column
+}
+header{
+  padding:18px 20px;border-bottom:1px solid #263247;
+  display:flex;align-items:center;justify-content:space-between
+}
+.brand{font-size:27px;font-weight:800;letter-spacing:-1px}
+.brand span{color:#60a5fa}
+.tagline{font-size:11px;color:#94a3b8;margin-top:3px}
+.status{font-size:12px;color:#4ade80}
+main{
+  width:100%;max-width:850px;margin:auto;padding:22px 16px;
+  flex:1;display:flex;flex-direction:column
+}
+.welcome{text-align:center;margin:45px 0 25px}
+.welcome h1{font-size:30px;margin-bottom:10px}
+.welcome p{color:#94a3b8;font-size:14px;line-height:1.6}
+#chat{display:flex;flex-direction:column;gap:16px;padding-bottom:20px}
+.message{
+  padding:14px 16px;border-radius:16px;max-width:90%;
+  line-height:1.6;font-size:15px;white-space:pre-wrap;
+  overflow-wrap:anywhere
+}
+.user{background:#1d4ed8;align-self:flex-end}
+.assistant{background:#1e293b;align-self:flex-start}
+.meta{font-size:11px;color:#94a3b8;margin-bottom:6px}
+.composer{
+  position:sticky;bottom:0;background:#0b1220;
+  padding:12px 14px 18px;border-top:1px solid #263247
+}
+.inputbox{
+  max-width:850px;margin:auto;display:flex;gap:9px;
+  background:#172235;border:1px solid #334155;
+  border-radius:17px;padding:9px
+}
+textarea{
+  flex:1;resize:none;background:transparent;border:0;
+  outline:none;color:white;font-size:15px;
+  min-height:45px;max-height:130px;padding:12px
+}
+button{
+  border:0;border-radius:12px;background:#2563eb;color:white;
+  font-weight:700;padding:0 18px;font-size:14px
+}
+button:disabled{opacity:.5}
+.note{text-align:center;color:#64748b;font-size:11px;margin-top:10px}
+</style>
+</head>
+
+<body>
+<header>
+  <div>
+    <div class="brand">bhai<span>.</span></div>
+    <div class="tagline">Everything AI. Everyone.</div>
+  </div>
+  <div class="status">● AI ONLINE</div>
+</header>
+
+<main>
+  <div class="welcome" id="welcome">
+    <h1>What can I help you with?</h1>
+    <p>One place for ideas, answers, research and creativity.<br>
+    Powered by AI.</p>
+  </div>
+  <div id="chat"></div>
+</main>
+
+<div class="composer">
+  <div class="inputbox">
+    <textarea id="message" placeholder="Ask bhai anything..."
+      rows="1"></textarea>
+    <button id="send" onclick="sendMessage()">Send ➤</button>
+  </div>
+  <div class="note">bhai AI · Responses may occasionally be inaccurate.</div>
+</div>
+
+<script>
+const API_URL = "https://bhai.yaduwendra.workers.dev/chat";
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+const send = document.getElementById("send");
+const welcome = document.getElementById("welcome");
+
+let history = [];
+
+function addMessage(text, type) {
+  const box = document.createElement("div");
+  box.className = "message " + type;
+
+  const label = document.createElement("div");
+  label.className = "meta";
+  label.textContent = type === "user" ? "You" : "bhai AI";
+
+  const content = document.createElement("div");
+  content.textContent = text;
+
+  box.appendChild(label);
+  box.appendChild(content);
+  chat.appendChild(box);
+
+  window.scrollTo(0, document.body.scrollHeight);
+  return content;
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text || send.disabled) return;
+
+  welcome.style.display = "none";
+  addMessage(text, "user");
+  history.push({role:"user", content:text});
+
+  input.value = "";
+  send.disabled = true;
+  send.textContent = "...";
+
+  const answerBox = addMessage("Thinking...", "assistant");
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({message:text})
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.details || data.error || "Request failed");
+    }
+
+    const answer = data.reply || data.error || "No response received.";
+    answerBox.textContent = answer;
+
+    history.push({role:"assistant", content:answer});
+
+  } catch (error) {
+    answerBox.textContent =
+      "Unable to connect: " + error.message +
+      "\n\nPlease check the Worker deployment and try again.";
+  } finally {
+    send.disabled = false;
+    send.textContent = "Send ➤";
+    input.focus();
+  }
+}
+
+input.addEventListener("keydown", function(event) {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+</script>
+</body>
+</html>
