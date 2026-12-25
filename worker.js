@@ -121,7 +121,18 @@ export default {
         }
       );
 
-      const result = await response.json();
+const resultText = await response.text();
+
+let result;
+
+try {
+  result = JSON.parse(resultText);
+} catch {
+  return json({
+    error: "Gemini returned an invalid response",
+    details: resultText.slice(0, 500)
+  }, 502);
+}
 
       if (!response.ok) {
         return json({
