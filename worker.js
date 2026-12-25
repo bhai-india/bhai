@@ -8,27 +8,33 @@ export default {
     };
 
     const json = (data, status = 200) =>
-      new Response(JSON.stringify(data, null, 2), {
+      new Response(JSON.stringify(data), {
         status,
         headers: {
           ...corsHeaders,
           "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
         },
       });
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders });
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders,
+      });
     }
 
     const url = new URL(request.url);
 
-    if (request.method === "GET" &&
-        (url.pathname === "/" || url.pathname === "/health")) {
+    if (
+      request.method === "GET" &&
+      (url.pathname === "/" || url.pathname === "/health")
+    ) {
       return json({
         app: "bhai",
         status: "online",
-        message: "Your AI platform is ready.",
-        ai: "Gemini connection endpoint available"
+        message: "bhai AI backend is ready.",
+        provider: "Google Gemini",
       });
     }
 
@@ -41,7 +47,9 @@ export default {
     }
 
     if (!env.GEMINI_API_KEY) {
-      return json({ error: "Gemini API key is not configured" }, 500);
+      return json({
+        error: "Gemini API key is not configured",
+      }, 500);
     }
 
     try {
@@ -51,98 +59,149 @@ export default {
         return json({ error: "Request is too large" }, 413);
       }
 
-      const body = JSON.parse(rawBody);
+      let body;
+
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        return json({ error: "Invalid JSON request" }, 400);
+      }
+
       const model = env.GEMINI_MODEL || "gemini-3.8-flash";
 
       let messages = [];
 
-      if (typeof body.message === "string" && body.message.trim()) {
-        messages = [{ role: "user", content: body.message.trim() }];
+      if (
+        typeof body.message === "string" &&
+        body.message.trim()
+      ) {
+        messages = [{
+          role: "user",
+          content: body.message.trim(),
+        }];
       } else if (Array.isArray(body.messages)) {
         messages = body.messages.slice(-12);
       } else {
         return json({
-          error: "Send a message or a messages array"
+          error: "Send a message or messages array",
         }, 400);
       }
 
       const contents = [];
 
       for (const item of messages) {
-        if (!item || typeof item.content !== "string") continue;
+        if (!item || typeof item.content !== "string") {
+          continue;
+        }
 
         const text = item.content.trim();
+
         if (!text) continue;
 
-        const role = item.role === "assistant" || item.role === "model"
-          ? "model"
-          : item.role === "user"
-            ? "user"
-            : null;
+        const role =
+          item.role === "assistant" || item.role === "model"
+            ? "model"
+            : item.role === "user"
+              ? "user"
+              : null;
 
         if (!role) continue;
 
         contents.push({
           role,
-          parts: [{ text: text.slice(0, 8000) }]
+          parts: [{
+            text: text.slice(0, 8000),
+          }],
         });
       }
 
-      if (!contents.length || contents[contents.length - 1].role !== "user") {
+      if (
+        !contents.length ||
+        contents[contents.length - 1].role !== "user"
+      ) {
         return json({
-          error: "A user message is required"
+          error: "A user message is required",
         }, 400);
       }
 
       const geminiBody = {
         contents,
         generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 2048
-        }
+          maxOutputTokens: 1024,
+        },
       };
 
-      if (typeof body.systemInstruction === "string" &&
-          body.systemInstruction.trim()) {
+      if (
+        typeof body.systemInstruction === "string" &&
+        body.systemInstruction.trim()
+      ) {
         geminiBody.systemInstruction = {
-          parts: [{ text: body.systemInstruction.slice(0, 3000) }]
+          parts: [{
+            text: body.systemInstruction.slice(0, 3000),
+          }],
         };
       }
 
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY
-          },
-          body: JSON.stringify(geminiBody)
+      const controller = new AbortController();
+      const timeout = setTimeout(() => {
+        controller.abort();
+      }, 25000);
+
+      let response;
+
+      try {
+        response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": env.GEMINI_API_KEY,
+            },
+            body: JSON.stringify(geminiBody),
+            signal: controller.signal,
+          }
+        );
+      } catch (error) {
+        if (error.name === "AbortError") {
+          return json({
+            error: "Gemini timed out",
+            details: "The AI provider did not respond within 25 seconds. Please try again.",
+            provider: "Google Gemini",
+          }, 504);
         }
-      );
 
-const resultText = await response.text();
+        return json({
+          error: "Could not connect to Gemini",
+          details: error.message,
+        }, 502);
+      } finally {
+        clearTimeout(timeout);
+      }
 
-let result;
+      const resultText = await response.text();
 
-try {
-  result = JSON.parse(resultText);
-} catch {
-  return json({
-    error: "Gemini returned an invalid response",
-    details: resultText.slice(0, 500)
-  }, 502);
-}
+      let result;
+
+      try {
+        result = JSON.parse(resultText);
+      } catch {
+        return json({
+          error: "Gemini returned an invalid response",
+        }, 502);
+      }
 
       if (!response.ok) {
         return json({
           error: "Gemini API request failed",
           details: result.error?.message || "Unknown provider error",
-          providerStatus: response.status
+          providerStatus: response.status,
         }, response.status === 429 ? 429 : 502);
       }
 
-      const answer = (result.candidates?.[0]?.content?.parts || [])
+      const answer = (
+        result.candidates?.[0]?.content?.parts || []
+      )
         .map(part => part.text || "")
         .join("")
         .trim();
@@ -150,7 +209,8 @@ try {
       if (!answer) {
         return json({
           error: "Gemini returned no text",
-          finishReason: result.candidates?.[0]?.finishReason || "UNKNOWN"
+          finishReason:
+            result.candidates?.[0]?.finishReason || "UNKNOWN",
         }, 502);
       }
 
@@ -159,18 +219,14 @@ try {
         status: "success",
         provider: "Google Gemini",
         model,
-        reply: answer
+        reply: answer,
       });
 
     } catch (error) {
-      if (error instanceof SyntaxError) {
-        return json({ error: "Invalid JSON request" }, 400);
-      }
-
       return json({
         error: "Unable to process your request",
-        details: error.message
+        details: error.message,
       }, 500);
     }
-  }
+  },
 };
