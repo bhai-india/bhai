@@ -10,157 +10,153 @@
 <style>
 *{box-sizing:border-box}
 body{
-  margin:0;background:#0b1220;color:#f8fafc;
-  font-family:Arial,Helvetica,sans-serif;
-  min-height:100vh;display:flex;flex-direction:column
+  margin:0;background:#101827;color:#f8fafc;
+  font-family:Arial,sans-serif;height:100vh;
+  display:flex;flex-direction:column
 }
 header{
-  padding:18px 20px;border-bottom:1px solid #263247;
+  padding:17px 20px;border-bottom:1px solid #293447;
   display:flex;align-items:center;justify-content:space-between
 }
-.brand{font-size:27px;font-weight:800;letter-spacing:-1px}
-.brand span{color:#60a5fa}
-.tagline{font-size:11px;color:#94a3b8;margin-top:3px}
-.status{font-size:12px;color:#4ade80}
+.logo{font-size:27px;font-weight:800;letter-spacing:-1px}
+.logo span{color:#60a5fa}
+.status{font-size:12px;color:#86efac}
 main{
-  width:100%;max-width:850px;margin:auto;padding:22px 16px;
-  flex:1;display:flex;flex-direction:column
+  flex:1;overflow-y:auto;padding:22px 16px;
+  max-width:850px;width:100%;margin:auto
 }
-.welcome{text-align:center;margin:45px 0 25px}
+.welcome{text-align:center;margin:55px 0 35px}
 .welcome h1{font-size:30px;margin-bottom:10px}
-.welcome p{color:#94a3b8;font-size:14px;line-height:1.6}
-#chat{display:flex;flex-direction:column;gap:16px;padding-bottom:20px}
+.welcome p{color:#9ca3af}
+.grid{
+  display:grid;grid-template-columns:repeat(2,1fr);
+  gap:12px;margin:25px 0
+}
+.tile{
+  background:#1d293b;border:1px solid #334155;
+  padding:17px;border-radius:14px;color:white
+}
+.tile b{display:block;margin-bottom:7px}
+.tile small{color:#9ca3af}
 .message{
-  padding:14px 16px;border-radius:16px;max-width:90%;
-  line-height:1.6;font-size:15px;white-space:pre-wrap;
-  overflow-wrap:anywhere
+  padding:14px 16px;border-radius:15px;
+  margin:12px 0;line-height:1.6;
+  white-space:pre-wrap;overflow-wrap:anywhere
 }
-.user{background:#1d4ed8;align-self:flex-end}
-.assistant{background:#1e293b;align-self:flex-start}
-.meta{font-size:11px;color:#94a3b8;margin-bottom:6px}
+.user{background:#25436a;margin-left:35px}
+.bot{background:#1d293b;margin-right:20px}
+#messages:empty{display:none}
 .composer{
-  position:sticky;bottom:0;background:#0b1220;
-  padding:12px 14px 18px;border-top:1px solid #263247
+  padding:14px 14px 22px;border-top:1px solid #293447;
+  background:#101827
 }
-.inputbox{
+.input-wrap{
   max-width:850px;margin:auto;display:flex;gap:9px;
-  background:#172235;border:1px solid #334155;
-  border-radius:17px;padding:9px
+  background:#1d293b;border:1px solid #475569;
+  border-radius:16px;padding:9px
 }
 textarea{
-  flex:1;resize:none;background:transparent;border:0;
-  outline:none;color:white;font-size:15px;
-  min-height:45px;max-height:130px;padding:12px
+  flex:1;resize:none;min-height:45px;max-height:130px;
+  background:transparent;border:0;outline:none;
+  color:white;font-size:16px;padding:12px
 }
 button{
-  border:0;border-radius:12px;background:#2563eb;color:white;
-  font-weight:700;padding:0 18px;font-size:14px
+  border:0;border-radius:12px;background:#3b82f6;
+  color:white;font-weight:bold;padding:0 19px;
+  font-size:15px
 }
 button:disabled{opacity:.5}
 .note{text-align:center;color:#64748b;font-size:11px;margin-top:10px}
+@media(min-width:650px){
+  .grid{grid-template-columns:repeat(3,1fr)}
+}
 </style>
 </head>
 
 <body>
 <header>
-  <div>
-    <div class="brand">bhai<span>.</span></div>
-    <div class="tagline">Everything AI. Everyone.</div>
-  </div>
+  <div class="logo">bhai<span>.</span></div>
   <div class="status">● AI ONLINE</div>
 </header>
 
 <main>
-  <div class="welcome" id="welcome">
-    <h1>What can I help you with?</h1>
-    <p>One place for ideas, answers, research and creativity.<br>
-    Powered by AI.</p>
-  </div>
-  <div id="chat"></div>
+  <section class="welcome" id="welcome">
+    <h1>Everything AI. Everyone.</h1>
+    <p>Your world of AI starts here.</p>
+
+    <div class="grid">
+      <div class="tile"><b>💬 AI Chat</b><small>Ask anything</small></div>
+      <div class="tile"><b>⚖️ Compare AI</b><small>Multiple AI answers</small></div>
+      <div class="tile"><b>📄 Documents</b><small>Analyse your files</small></div>
+      <div class="tile"><b>🌐 Research</b><small>Explore ideas</small></div>
+      <div class="tile"><b>🎨 Image Studio</b><small>Creative AI tools</small></div>
+      <div class="tile"><b>🤖 AI Agents</b><small>Coming soon</small></div>
+    </div>
+  </section>
+
+  <div id="messages"></div>
 </main>
 
 <div class="composer">
-  <div class="inputbox">
-    <textarea id="message" placeholder="Ask bhai anything..."
-      rows="1"></textarea>
+  <div class="input-wrap">
+    <textarea id="prompt" placeholder="Ask bhai anything..."></textarea>
     <button id="send" onclick="sendMessage()">Send ➤</button>
   </div>
-  <div class="note">bhai AI · Responses may occasionally be inaccurate.</div>
+  <div class="note">bhai AI · Powered by connected AI providers</div>
 </div>
 
 <script>
 const API_URL = "https://bhai.yaduwendra.workers.dev/chat";
 
-const chat = document.getElementById("chat");
-const input = document.getElementById("message");
-const send = document.getElementById("send");
-const welcome = document.getElementById("welcome");
-
-let history = [];
+const promptBox = document.getElementById("prompt");
+const sendButton = document.getElementById("send");
+const messages = document.getElementById("messages");
 
 function addMessage(text, type) {
-  const box = document.createElement("div");
-  box.className = "message " + type;
-
-  const label = document.createElement("div");
-  label.className = "meta";
-  label.textContent = type === "user" ? "You" : "bhai AI";
-
-  const content = document.createElement("div");
-  content.textContent = text;
-
-  box.appendChild(label);
-  box.appendChild(content);
-  chat.appendChild(box);
-
-  window.scrollTo(0, document.body.scrollHeight);
-  return content;
+  const div = document.createElement("div");
+  div.className = "message " + type;
+  div.textContent = text;
+  messages.appendChild(div);
+  div.scrollIntoView({behavior:"smooth",block:"end"});
+  return div;
 }
 
 async function sendMessage() {
-  const text = input.value.trim();
-  if (!text || send.disabled) return;
+  const message = promptBox.value.trim();
+  if (!message || sendButton.disabled) return;
 
-  welcome.style.display = "none";
-  addMessage(text, "user");
-  history.push({role:"user", content:text});
+  document.getElementById("welcome").style.display = "none";
+  addMessage(message, "user");
 
-  input.value = "";
-  send.disabled = true;
-  send.textContent = "...";
+  promptBox.value = "";
+  sendButton.disabled = true;
 
-  const answerBox = addMessage("Thinking...", "assistant");
+  const loading = addMessage("bhai is thinking...", "bot");
 
   try {
     const response = await fetch(API_URL, {
       method: "POST",
       headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({message:text})
+      body: JSON.stringify({message})
     });
 
     const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.details || data.error || "Request failed");
+    if (!response.ok || !data.reply) {
+      throw new Error(data.details || data.error || "AI request failed");
     }
 
-    const answer = data.reply || data.error || "No response received.";
-    answerBox.textContent = answer;
-
-    history.push({role:"assistant", content:answer});
+    loading.textContent = data.reply;
 
   } catch (error) {
-    answerBox.textContent =
-      "Unable to connect: " + error.message +
-      "\n\nPlease check the Worker deployment and try again.";
+    loading.textContent = "Sorry, bhai could not respond. " + error.message;
   } finally {
-    send.disabled = false;
-    send.textContent = "Send ➤";
-    input.focus();
+    sendButton.disabled = false;
+    promptBox.focus();
   }
 }
 
-input.addEventListener("keydown", function(event) {
+promptBox.addEventListener("keydown", function(event) {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
     sendMessage();
